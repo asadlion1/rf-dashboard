@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>RF Test Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: system-ui; margin: 24px; }
+    .row { display:flex; gap:24px; flex-wrap:wrap; }
+    .card { padding:16px; border:1px solid #ddd; border-radius:8px; min-width:320px; flex:1; }
+    .pass { color:#0a0; font-weight:600; }
+    .fail { color:#a00; font-weight:600; }
+  </style>
+</head>
+<body>
+  <h2>RF Test Dashboard</h2>
+  <button id="run">Run Sweep</button>
+
+  <div class="row" style="margin-top:16px">
+    <div class="card"><canvas id="gainChart"></canvas></div>
+    <div class="card"><canvas id="rlChart"></canvas></div>
+  </div>
+
+  <div id="summary" class="card" style="margin-top:16px">Summary: —</div>
+
+  <script>
+    const gainCtx = document.getElementById('gainChart');
+    const rlCtx   = document.getElementById('rlChart');
+
+    let gainChart = new Chart(gainCtx, {
+      type: 'line',
+      data: { labels: [], datasets: [{ label: 'Gain (dB)', data: [] }] },
+      options: { responsive: true }
+    });
+
+    let rlChart = new Chart(rlCtx, {
+      type: 'line',
+      data: { labels: [], datasets: [{ label: 'Return Loss (dB)', data: [] }] },
+      options: { responsive: true }
+    });
+
+    async function runSweep() {
+      const res = await fetch('/sweep');
+      const j = await res.json();
+      const xs   = j.measurements.map(d => (d.freq/1e9).toFixed(3));
+      const gain = j.measurements.map(d => d.gain_db);
+      const rl   = j.measurements.map(d => d.return_loss_db);
+
+      gainChart.data.labels = xs;
+      gainChart.data.datasets[0].data = gain;
+      gainChart.update();
+
+      rlChart.data.labels = xs;
+      rlChart.data.datasets[0].data = rl;
+      rlChart.update();
+
+      // quick PASS/FAIL check: gain ∈ [12,18] and RL ≤ -10 across the sweep
+      const pass = gain.every(g => g >= 12 && g <= 18) && rl.every(v => v <= -10);
+      document.getElementById('summary').innerHTML =
+        `Summary: <span class="${pass ? 'pass':'fail'}">${pass ? 'PASS' : 'FAIL'}</span>
+         &nbsp;|&nbsp; Points: ${gain.length}`;
+    }
+
+    document.getElementById('run').addEventListener('click', runSweep);
+  </script>
+</body>
+</html>

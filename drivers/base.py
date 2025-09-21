@@ -1,0 +1,9 @@
+from abc import ABC, abstractmethod
+
+class Driver(ABC):
+    @abstractmethod
+    def connect(self): ...
+    @abstractmethod
+    def set_frequency(self, hz): ...
+    @abstractmethod
+    def measure(self): ...
